@@ -1,0 +1,31 @@
+name: Post release to Discord
+
+# Posts the release link to #releases on the Madhav Discord server, so
+# Discord shows GitHub's preview card with its image.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  discord:
+    name: Post the release link to Discord
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to #releases
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          TAG: ${{ github.event.release.tag_name }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then
+            echo "::notice::DISCORD_RELEASES_WEBHOOK is not set; skipping the Discord post."
+            exit 0
+          fi
+          label="is out"
+          if [ "$PRERELEASE" = "true" ]; then label="beta is out"; fi
+          content=$(printf '🚀 **Madhav %s** %s!\n%s' "$TAG" "$label" "$RELEASE_URL")
+          jq -n --arg content "$content" '{content: $content, allowed_mentions: {parse: []}}' \
+            | curl -fsS -X POST -H 'Content-Type: application/json' --data-binary @- "$DISCORD_WEBHOOK"
